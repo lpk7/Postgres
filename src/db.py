@@ -1,13 +1,26 @@
 from typing import Final
+from pathlib import Path
+import os
 
 import psycopg
 from psycopg import Connection
 
-DB_NAME: Final[str] = "inventorydb"
-DB_USER: Final[str] = "app_user"
-DB_PASSWORD: Final[str] = "123456"
-DB_HOST: Final[str] = "127.0.0.1"
-DB_PORT: Final[int] = 5432
+BASE_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BASE_DIR / ".env"
+
+if ENV_FILE.exists():
+    with open(ENV_FILE) as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key, value)
+
+DB_NAME: Final[str] = os.getenv("DB_NAME", "inventorydb")
+DB_USER: Final[str] = os.getenv("DB_USER", "app_user")
+DB_PASSWORD: Final[str] = os.getenv("DB_PASSWORD", "123456")
+DB_HOST: Final[str] = os.getenv("DB_HOST", "127.0.0.1")
+DB_PORT: Final[int] = int(os.getenv("DB_PORT", "5432"))
 
 _CONN: Connection | None = None
 

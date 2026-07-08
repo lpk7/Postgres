@@ -75,7 +75,7 @@ def _render_warehouse(warehouse: Warehouse) -> None:
     console.print(panel)
 
 
-@command("list warehouses", "список всех складов", CATEGORY_WAREHOUSES)
+@command("list warehouses", "список всех складов", CATEGORY_WAREHOUSES, ["catalog_manager", "sales_manager"])
 def list_warehouses() -> None:
     conn = get_conn()
     table = Table(title="Склады", show_header=True, header_style="bold cyan")
@@ -101,7 +101,7 @@ def list_warehouses() -> None:
     console.print(table)
 
 
-@command("show warehouse", "информация о складе", CATEGORY_WAREHOUSES)
+@command("show warehouse", "информация о складе", CATEGORY_WAREHOUSES, ["catalog_manager", "sales_manager"])
 def show_warehouse(_id: str) -> None:
     conn = get_conn()
     with conn.cursor(row_factory=class_row(Warehouse)) as cur:
@@ -115,7 +115,7 @@ def show_warehouse(_id: str) -> None:
     _render_warehouse(warehouse)
 
 
-@command("add warehouse", "добавить склад (интерактивно)", CATEGORY_WAREHOUSES)
+@command("add warehouse", "добавить склад (интерактивно)", CATEGORY_WAREHOUSES, ["catalog_manager"])
 def add_warehouse() -> None:
     conn = get_conn()
     city = prompt("Город: ", validator=city_validator, completer=city_completer).strip()
@@ -147,7 +147,7 @@ def add_warehouse() -> None:
         console.print(f"[green]Склад в городе {city} добавлен [/green]")
 
 
-@command("edit warehouse", "редактировать склад", CATEGORY_WAREHOUSES)
+@command("edit warehouse", "редактировать склад", CATEGORY_WAREHOUSES, ["catalog_manager"])
 def edit_warehouse(_id: str) -> None:
     conn = get_conn()
     with conn.cursor(row_factory=class_row(Warehouse)) as cur:
@@ -190,7 +190,7 @@ def edit_warehouse(_id: str) -> None:
         console.print(f"[green]Склад в городе {city} обновлен [/green]")
 
 
-@command("delete warehouse", "удалить склад", CATEGORY_WAREHOUSES)
+@command("delete warehouse", "удалить склад", CATEGORY_WAREHOUSES, ["catalog_manager"])
 def delete_warehouse(_id: str) -> None:
     conn = get_conn()
     with conn.cursor(row_factory=class_row(Warehouse)) as cur:

@@ -21,6 +21,7 @@ class Order:
     created_at: str
     warehouse_id: int
     warehouse_city: str
+    created_by_username: str | None
 
 
 @dataclass
@@ -48,6 +49,7 @@ def _render_order(order: Order) -> None:
     table.add_row("Сумма", f"{order.total_amount:.2f}")
     table.add_row("Дата создания", order.created_at)
     table.add_row("Склад", f"{order.warehouse_id} ({order.warehouse_city})")
+    table.add_row("Создал", order.created_by_username or "N/A")
 
     panel = Panel(
         table,
@@ -238,7 +240,7 @@ def is_order_published(order_id: int) -> bool:
         return False
 
 
-@command("list orders", "список всех заказов", CATEGORY_PRODUCTS)
+@command("list orders", "список всех заказов", CATEGORY_PRODUCTS, ["catalog_manager", "sales_manager"])
 def list_orders() -> None:
     conn = get_conn()
     table = Table(title="Заказы", show_header=True, header_style="bold cyan")
@@ -248,12 +250,14 @@ def list_orders() -> None:
     table.add_column("Сумма", style="yellow", min_width=12)
     table.add_column("Дата создания", style="magenta", min_width=20)
     table.add_column("Склад", style="green", min_width=25)
+    table.add_column("Создал", style="yellow", min_width=20)
 
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city
+            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city, u.username
             FROM sales.orders o
             JOIN catalog.warehouses w ON o.warehouse_id = w.id
+            LEFT JOIN auth.users u ON o.created_by = u.id
             ORDER BY o.id
         """)
         rows = cur.fetchall()
@@ -264,19 +268,21 @@ def list_orders() -> None:
             row[1],
             f"{row[2]:.2f}",
             str(row[3]),
-            f"{row[4]} ({row[5]})"
+            f"{row[4]} ({row[5]})",
+            row[6] or "N/A"
         )
     console.print(table)
 
 
-@command("show order", "информация о заказе", CATEGORY_PRODUCTS)
+@command("show order", "информация о заказе", CATEGORY_PRODUCTS, ["catalog_manager", "sales_manager"])
 def show_order(_id: str) -> None:
     conn = get_conn()
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city
+            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city, u.username
             FROM sales.orders o
             JOIN catalog.warehouses w ON o.warehouse_id = w.id
+            LEFT JOIN auth.users u ON o.created_by = u.id
             WHERE o.id = %s
         """, (_id,))
         row = cur.fetchone()
@@ -291,7 +297,8 @@ def show_order(_id: str) -> None:
         total_amount=row[2],
         created_at=str(row[3]),
         warehouse_id=row[4],
-        warehouse_city=row[5]
+        warehouse_city=row[5],
+        created_by_username=row[6]
     )
     _render_order(order)
 
@@ -309,8 +316,11 @@ def show_order(_id: str) -> None:
         console.print(items_table)
 
 
-@command("add order", "добавить заказ (интерактивно)", CATEGORY_PRODUCTS)
+@command("add order", "добавить заказ (интерактивно)", CATEGORY_PRODUCTS, ["catalog_manager", "sales_manager"])
 def add_order() -> None:
+    from auth import auth_user
+    user = auth_user()
+    
     conn = get_conn()
 
     result = prompt_warehouse()
@@ -318,13 +328,14 @@ def add_order() -> None:
         return
     warehouse_id, _warehouse_city = result
 
-    conn.execute(
-        """INSERT INTO sales.orders (warehouse_id) VALUES (%s)
-        RETURNING id""",
-        (warehouse_id,),
-    )
-    order_id = cur.fetchone()[0]
-    conn.commit()
+    with conn.cursor() as cur:
+        cur.execute(
+            """INSERT INTO sales.orders (warehouse_id, created_by) VALUES (%s, %s)
+            RETURNING id""",
+            (warehouse_id, user.id),
+        )
+        result_row = cur.fetchone()
+    order_id = result_row[0]
 
     console.print(f"[green]Заказ #{order_id} создан [/green]")
 
@@ -359,7 +370,7 @@ def add_order() -> None:
     console.print(f"[green]Заказ #{order_id} успешно создан и заполнен [/green]")
 
 
-@command("edit order", "редактировать заказ", CATEGORY_PRODUCTS)
+@command("edit order", "редактировать заказ", CATEGORY_PRODUCTS, ["catalog_manager", "sales_manager"])
 def edit_order(_id: str) -> None:
     if is_order_published(_id):
         render_error(f"Заказ #{_id} уже опубликован и не может быть отредактирован.")
@@ -368,9 +379,10 @@ def edit_order(_id: str) -> None:
     conn = get_conn()
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city
+            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city, u.username
             FROM sales.orders o
             JOIN catalog.warehouses w ON o.warehouse_id = w.id
+            LEFT JOIN auth.users u ON o.created_by = u.id
             WHERE o.id = %s
         """, (_id,))
         row = cur.fetchone()
@@ -385,7 +397,8 @@ def edit_order(_id: str) -> None:
         total_amount=row[2],
         created_at=str(row[3]),
         warehouse_id=row[4],
-        warehouse_city=row[5]
+        warehouse_city=row[5],
+        created_by_username=row[6]
     )
     _render_order(order)
 
@@ -418,9 +431,10 @@ def delete_order(_id: str) -> None:
     conn = get_conn()
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city
+            SELECT o.id, o.status, o.total_amount, o.created_at, o.warehouse_id, w.city, u.username
             FROM sales.orders o
             JOIN catalog.warehouses w ON o.warehouse_id = w.id
+            LEFT JOIN auth.users u ON o.created_by = u.id
             WHERE o.id = %s
         """, (_id,))
         row = cur.fetchone()
@@ -435,7 +449,8 @@ def delete_order(_id: str) -> None:
         total_amount=row[2],
         created_at=str(row[3]),
         warehouse_id=row[4],
-        warehouse_city=row[5]
+        warehouse_city=row[5],
+        created_by_username=row[6]
     )
     _render_order(order)
 

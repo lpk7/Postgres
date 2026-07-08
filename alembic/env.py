@@ -65,6 +65,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        trans = connection.begin()
         connection.execute(text("SET search_path TO catalog"))
         
         context.configure(
@@ -72,9 +73,14 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             render_as_batch=True,
             as_tuple=True,
-            include_schemas=True,
+            include_schemas=False,
             use_transaction=False,
         )
+
+        try:
+            context.run_migrations()
+        finally:
+            trans.rollback()
 
         with context.begin_transaction():
             context.run_migrations()

@@ -45,7 +45,7 @@ def category_completer(text):  # pylint: disable=unused-argument
     return categories
 
 
-@command("list product_categories", "список всех категорий", CATEGORY_PRODUCTS)
+@command("list product_categories", "список всех категорий", CATEGORY_PRODUCTS, ["catalog_manager"])
 def list_product_categories() -> None:
     conn = get_conn()
     table = Table(title="Категории товаров", show_header=True, header_style="bold cyan")
@@ -62,7 +62,7 @@ def list_product_categories() -> None:
     console.print(table)
 
 
-@command("show product_category", "информация о категории", CATEGORY_PRODUCTS)
+@command("show product_category", "информация о категории", CATEGORY_PRODUCTS, ["catalog_manager", "sales_manager"])
 def show_product_category(_id: str) -> None:
     conn = get_conn()
     with conn.cursor(row_factory=class_row(ProductCategory)) as cur:
@@ -76,7 +76,7 @@ def show_product_category(_id: str) -> None:
     _render_category(category)
 
 
-@command("add product_category", "добавить категорию (интерактивно)", CATEGORY_PRODUCTS)
+@command("add product_category", "добавить категорию (интерактивно)", CATEGORY_PRODUCTS, ["catalog_manager"])
 def add_product_category() -> None:
     conn = get_conn()
     name = prompt("Название категории: ", validator=NonEmptyValidator()).strip()
@@ -87,7 +87,7 @@ def add_product_category() -> None:
     console.print(f"[green]Категория '{name}' добавлена [/green]")
 
 
-@command("edit product_category", "редактировать категорию", CATEGORY_PRODUCTS)
+@command("edit product_category", "редактировать категорию", CATEGORY_PRODUCTS, ["catalog_manager"])
 def edit_product_category(_id: str) -> None:
     conn = get_conn()
     with conn.cursor(row_factory=class_row(ProductCategory)) as cur:
@@ -108,7 +108,7 @@ def edit_product_category(_id: str) -> None:
     console.print(f"[green]Категория обновлена на '{name}' [/green]")
 
 
-@command("delete product_category", "удалить категорию", CATEGORY_PRODUCTS)
+@command("delete product_category", "удалить категорию", CATEGORY_PRODUCTS, ["catalog_manager"])
 def delete_product_category(_id: str) -> None:
     conn = get_conn()
     with conn.cursor(row_factory=class_row(ProductCategory)) as cur:
